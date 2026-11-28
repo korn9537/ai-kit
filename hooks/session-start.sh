@@ -79,7 +79,8 @@ fi
 if [[ -f "$kit_config" ]] && command -v jq >/dev/null 2>&1; then
   ov=""
   for a in committer change-reviewer business-analyst decider explorer doc-writer subagent; do
-    t="$(kit_model_override "$a")"
+    case "$a" in change-reviewer|business-analyst|decider) dm=opus ;; *) dm=sonnet ;; esac
+    t="$(kit_model_override "$a" "$dm")"
     [[ -n "$t" ]] && ov+="${ov:+; }$a $t"
   done
   [[ -n "$ov" ]] && core+=$'\n\n'"Project model overrides (ai/kit/config.json models): $ov. Pass these as model and effort on the Agent call for those agents (committer by size); they replace the kit defaults."

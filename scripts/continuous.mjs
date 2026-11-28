@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "./lib/is-main.mjs";
 import { readRun } from "./lib/workflow-run.mjs";
-import { JOB, checkBatch, checkMaxSize, plannedOf, projectRoot, readRepo, refuseWideHeavy, stageScript } from "./plan.mjs";
+import { JOB, checkBatch, checkMaxSize, plannedOf, projectRoot, readRepo, refuseWideHeavy, stageScript, withConfigModels } from "./plan.mjs";
 
 export { readRun };
 export const MAX_TRIES = 6;
@@ -191,10 +191,13 @@ if (isMain(import.meta.url)) {
   const [cmd, path, arg] = process.argv.slice(2);
   try {
     if (cmd === "init" && path && arg) {
-      const args = read(arg);
-      const { dirty, loose, logFailed } = readRepo(args.repo || process.cwd(), args.job);
-      if (logFailed) throw new Error(`git log failed, the commits of ${args.job} are not known`);
-      const root = args.repo || projectRoot(process.cwd());
+      const given = read(arg);
+      const { dirty, loose, logFailed } = readRepo(given.repo || process.cwd(), given.job);
+      if (logFailed) throw new Error(`git log failed, the commits of ${given.job} are not known`);
+      const root = given.repo || projectRoot(process.cwd());
+      // the config's models replace any the caller put in the args, so every tick's staged copy carries them
+      const { args, warnings } = withConfigModels(root, given);
+      warnings.forEach((w) => console.error(w));
       const planned = JOB.test(args.job || "") ? plannedOf(root, args.job) : null;
       write(path, init(args, existsSync(path) ? read(path) : undefined, dirty, loose, root, planned));
     } else if (cmd === "abandon" && path) {

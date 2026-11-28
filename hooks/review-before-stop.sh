@@ -232,6 +232,17 @@ else
     paths="$(git -C "$project" diff --name-only "$base" -- "${specs[@]}" ':(exclude)*.md' ':(exclude)ai/usage' || true)"
   fi
 fi
+# jq filter: prints "named" when a tool call of this session carries the job id $job (see the mid-job note below)
+read -r -d '' named_jq <<'JQ' || true
+  ("(^|[\\n\\t \"'`])Job: " + $job + "($|[\\n\\t \"'`])") as $re
+  | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | (.input // {}) as $i
+  | select((.name == "Bash" and (($i.command // "") | test("git( +-[Cc] +\\S+)* +commit") and test($re)))
+      or ((.name == "Agent" or .name == "Task") and ((($i.subagent_type // "") | test("committer"))
+        or (($i.description // "") | test("^\\s*commit:"; "i"))) and (($i.prompt // "") | test($re)))
+      or (.name == "Workflow" and ((($i.args // "") | tostring | test("\"job\": *\"" + $job + "\""))
+        or (($i.scriptPath // "") | test("(^|[/\\\\])run-plan-" + $job + "\\.js$")))))
+  | "named"
+JQ
 # via Bash: drop a clean path whose every commit since the session began has a Job trailer and none of those jobs is
 # one this session named (another session's job commit); a dirty path or a commit without a trailer stays
 if grep -qxF '(via Bash)' <<<"$files" && [[ -n "$paths" ]]; then
@@ -239,16 +250,22 @@ if grep -qxF '(via Bash)' <<<"$files" && [[ -n "$paths" ]]; then
   if [[ -n "$s_since" ]]; then
     dirty="$( (git -C "$project" diff --name-only HEAD -- . || true; git -C "$project" ls-files --others --exclude-standard || true) )"
     kept=""
+    job_named=$'\n'  # one "<id> named|none" line per job id already scanned (no associative array: bash 3.2)
     while IFS= read -r p; do
       [[ -n "$p" ]] || continue
-      if ! grep -qxF -- "$p" <<<"$dirty"; then
+      if ! grep -qxF -- "$p" <<<"$dirty" && ! grep -qxF -- "$p" <<<"$files"; then
         log="$(git -C "$project" log --since="$s_since" --format='%H%x1f%(trailers:key=Job,valueonly,separator=%x2c)' -- ":(literal)$p" 2>/dev/null || true)"
         ok=1
         [[ -n "$log" ]] || ok=0
         while IFS=$'\x1f' read -r _ ids; do
           [[ -n "${ids// /}" ]] || { ok=0; break; }
           for id in ${ids//,/ }; do
-            [[ -n "$(jq -R --arg job "$id" "fromjson? // empty | $named_jq" "$transcript" 2>/dev/null | head -n 1 || true)" ]] && ok=0
+            if [[ "$job_named" != *$'\n'"$id "* ]]; then
+              hit="$(jq -R --arg job "$id" "fromjson? // empty | $named_jq" "$transcript" 2>/dev/null | head -n 1 || true)"
+              [[ -n "$hit" ]] && hit=named || hit=none
+              job_named+="$id $hit"$'\n'
+            fi
+            [[ "$job_named" == *$'\n'"$id named"$'\n'* ]] && ok=0
           done
         done <<<"$log"
         ((ok)) && continue
@@ -273,16 +290,6 @@ if grep -qxF '(via Bash)' <<<"$files" && [[ -n "$paths" ]]; then
     fi
   fi
 fi
-read -r -d '' named_jq <<'JQ' || true
-  ("(^|[\\n\\t \"'`])Job: " + $job + "($|[\\n\\t \"'`])") as $re
-  | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | (.input // {}) as $i
-  | select((.name == "Bash" and (($i.command // "") | test("git( +-[Cc] +\\S+)* +commit") and test($re)))
-      or ((.name == "Agent" or .name == "Task") and ((($i.subagent_type // "") | test("committer"))
-        or (($i.description // "") | test("^\\s*commit:"; "i"))) and (($i.prompt // "") | test($re)))
-      or (.name == "Workflow" and ((($i.args // "") | tostring | test("\"job\": *\"" + $job + "\""))
-        or (($i.scriptPath // "") | test("(^|[/\\\\])run-plan-" + $job + "\\.js$")))))
-  | "named"
-JQ
 # mid-job: the job of the last commit has a plan.mjs plan with batches left, and this session itself named that job
 # → the job's one review comes after its last batch, not at this stop. Named = one of its own tool calls: a Bash
 # `git commit` carrying the trailer, a committer brief carrying it, or a Workflow run of that job (its args, or the
@@ -324,7 +331,7 @@ if [[ "$state" == none && -n "$changed" && "$changed" != *"(git diff failed)"* &
 fi
 
 # a project override (config.json models) replaces the frontmatter model and effort
-rov="$(kit_model_override change-reviewer)"
+rov="$(kit_model_override change-reviewer opus)"
 rtxt="opus, medium effort from its
 frontmatter; pass no model or effort"
 rfb='model \"opus\", effort \"medium\"'

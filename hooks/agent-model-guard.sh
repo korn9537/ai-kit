@@ -12,7 +12,7 @@ tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null || true)"
 jq -e '.tool_input | (.subagent_type // "") as $t | ((.model // "") | tostring) as $m
   | ($t == "" or $t == "general-purpose" or $t == "claude" or $t == "Explore") and $m == ""' <<<"$input" >/dev/null 2>&1 || exit 0
 
-sov="$(kit_model_override subagent)"
+sov="$(kit_model_override subagent sonnet)"
 if [[ -n "$sov" ]]; then
   gen="launch it again with the project's $sov (ai/kit/config.json models.subagent)"
 else
@@ -21,7 +21,8 @@ fi
 # a kit agent's fallback or override: the project's models entry when set, else the frontmatter values
 fb=""
 for a in change-reviewer business-analyst decider committer explorer doc-writer; do
-  o="$(kit_model_override "$a")"
+  case "$a" in change-reviewer|business-analyst|decider) dm=opus ;; *) dm=sonnet ;; esac
+  o="$(kit_model_override "$a" "$dm")"
   [[ -n "$o" ]] && fb+=" The project's models override for ai-kit:$a is $o: pass it on the call."
 done
 cat >&2 <<EOT

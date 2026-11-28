@@ -74,17 +74,19 @@ kit_conf() {
   printf '%s' "${v:-$2}"
 }
 
-# kit_model_override <agent>: the config.json models entry as "model X, effort Y" (valid fields only), empty when none;
+# kit_model_override <agent> [default-model]: the config.json models entry as "model X, effort Y" (valid fields only),
+# empty when none; with a default-model, an entry that sets only an effort still names a model (the default; the
+# committer's heavy size defaults to opus, its others to the argument);
 # committer lists its sizes: "light model X, effort Y; heavy ..."
 kit_model_override() {
   [[ -f "$kit_config" ]] || return 0
-  jq -r --arg a "$1" '
-    def ok: [(.model // empty | select(IN("sonnet","opus","haiku","fable")) | "model " + .),
+  jq -r --arg a "$1" --arg d "${2:-}" '
+    def ok($dm): [((.model // empty | select(IN("sonnet","opus","haiku","fable"))) // (if (.effort // "" | IN("low","medium","high","xhigh","max")) and $dm != "" then $dm else empty end) | "model " + .),
              (.effort // empty | select(IN("low","medium","high","xhigh","max")) | "effort " + .)] | join(", ");
     (.models[$a] // empty) as $e
     | if ($e | type) != "object" then empty
-      elif $a == "committer" then [$e | to_entries[] | select(.key | IN("light","normal","heavy")) | (.value | if type == "object" then ok else "" end) as $t | select($t != "") | "\(.key) \($t)"] | join("; ")
-      else $e | ok end' "$kit_config" 2>/dev/null || true
+      elif $a == "committer" then [$e | to_entries[] | .key as $k | select($k | IN("light","normal","heavy")) | (.value | if type == "object" then ok(if $k == "heavy" and $d != "" then "opus" else $d end) else "" end) as $t | select($t != "") | "\($k) \($t)"] | join("; ")
+      else $e | ok($d) end' "$kit_config" 2>/dev/null || true
 }
 
 # KIT_REVIEWER_JQ: jq defs shared by the review hooks. kit_is_reviewer takes a tool_input: the change-reviewer type, or

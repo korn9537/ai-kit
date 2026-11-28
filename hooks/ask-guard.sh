@@ -52,7 +52,7 @@ without them → launch it again and say its reply must be the Verdict blocks of
 MSG
     ;;
   none)
-    dov="$(kit_model_override decider)"
+    dov="$(kit_model_override decider opus)"
     dfb='model "opus", effort "medium"'
     [[ -n "$dov" ]] && dfb="$dov (the project's models override in ai/kit/config.json)"
     dpass=""

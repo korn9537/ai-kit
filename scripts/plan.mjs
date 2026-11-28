@@ -37,6 +37,13 @@ export function configModels(root) {
   }
 }
 
+// args with the config's models in place of whatever the caller put there (none: the key is dropped); its warnings
+export function withConfigModels(root, args) {
+  const { models, warnings } = configModels(root);
+  const { models: _old, ...rest } = args;
+  return { args: models ? { ...rest, models } : rest, warnings: warnings.map((w) => `ai/kit/config.json ${w}`) };
+}
+
 function statusLine(plan, commits) {
   const p = progress(plan, commits);
   const head = `${plan.job}: ${p.done.length} of ${plan.batches.length} batches committed`;
@@ -629,10 +636,12 @@ if (isMain(import.meta.url)) {
   const plugin = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   try {
     if (cmd === "write" && arg) {
-      const args = JSON.parse(readFileSync(arg, "utf8"));
+      const given = JSON.parse(readFileSync(arg, "utf8"));
+      const { args, warnings } = withConfigModels(given.repo || projectRoot(process.cwd()), given);
       // staged first: a copy that fails must not hide a plan already committed
       const script = stageScript(process.cwd(), plugin, args);
-      console.log(JSON.stringify({ ...write(args.repo || projectRoot(process.cwd()), args, flags.includes("--replace"), flags.includes("--rebase")), script }));
+      const out = write(args.repo || projectRoot(process.cwd()), args, flags.includes("--replace"), flags.includes("--rebase"));
+      console.log(JSON.stringify({ ...out, script, ...(warnings.length ? { warnings: [...(out.warnings || []), ...warnings] } : {}) }));
     } else if (cmd === "status") {
       status(projectRoot(process.cwd()), arg, flags.includes("--quick") ? 2000 : 0).forEach((l) => console.log(l));
     } else if (cmd === "resume") {
