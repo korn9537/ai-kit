@@ -83,8 +83,9 @@ deploy the project's CLAUDE.md wins. The four owner decision kinds (`ai-kit/docs
 - **Delegation** follows the `ai-kit:delegate` skill: load it before launching any subagent, before a code edit
   past `review.skip_lines` lines or with a new file, before planning several items, and when the user asks to plan
   now and build later, work through the planned jobs or run them with nobody watching. In short: a search past
-  about three reads goes to `ai-kit:explorer`, a browser check to a general-purpose subagent with `model: "sonnet"`,
-  code past the small-change limit to `ai-kit:committer` batches, two batches or more to the run-plan workflow.
+  about three reads goes to `ai-kit:explorer`, a browser check to a general-purpose subagent with `model: "sonnet"`
+  (or the project's `models.subagent`), code past the small-change limit to `ai-kit:committer` batches, two batches
+  or more to the run-plan workflow.
 - No emoji in replies, docs or UI copy.
 - **A finished task ends with this report** (drop a line that does not apply; a task that skips the
   summary reports Done, Checked and Git, plus Decided and Open when they hold anything):

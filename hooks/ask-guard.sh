@@ -52,12 +52,17 @@ without them → launch it again and say its reply must be the Verdict blocks of
 MSG
     ;;
   none)
-    cat >&2 <<'MSG'
+    dov="$(kit_model_override decider)"
+    dfb='model "opus", effort "medium"'
+    [[ -n "$dov" ]] && dfb="$dov (the project's models override in ai/kit/config.json)"
+    dpass=""
+    [[ -n "$dov" ]] && dpass=" The project sets $dov for it: pass them on the call."
+    cat >&2 <<MSG
 Blocked: the agent decides; the owner holds only the four owner kinds (the plugin's docs/owner-kinds.md). Launch
 the ai-kit:decider agent first (subagent_type "ai-kit:decider") with each question, its options, the
 user's request in their words and what you already know (the BA's Owner decisions item and its sources, if BA
-ran). Agent type not loaded (plugin enabled mid-session): general-purpose with
-model "opus", effort "medium", description containing "decider", told to follow the plugin's agents/decider.md. DECIDED: act on its Choice without
+ran).$dpass Agent type not loaded (plugin enabled mid-session): general-purpose with
+$dfb, description containing "decider", told to follow the plugin's agents/decider.md. DECIDED: act on its Choice without
 asking and list it under Decided. OWNER: ask again with its recommended option first, labelled "(Recommended)", and
 its Reason in that option's description.
 The project turns this off with "decider": {"enabled": false} in ai/kit/config.json.

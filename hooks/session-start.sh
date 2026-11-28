@@ -75,4 +75,13 @@ if [[ "$(kit_conf .unattended false)" == true ]] && command -v node >/dev/null 2
     core+=$'\n\n'"This repo's generated ai/kit files are out of date for unattended runs: run node $kit_plugin/scripts/kit.mjs sync and commit them."
   fi
 fi
+# project model overrides: the main session passes them on the Agent call (the hooks name them too)
+if [[ -f "$kit_config" ]] && command -v jq >/dev/null 2>&1; then
+  ov=""
+  for a in committer change-reviewer business-analyst decider explorer doc-writer subagent; do
+    t="$(kit_model_override "$a")"
+    [[ -n "$t" ]] && ov+="${ov:+; }$a $t"
+  done
+  [[ -n "$ov" ]] && core+=$'\n\n'"Project model overrides (ai/kit/config.json models): $ov. Pass these as model and effort on the Agent call for those agents (committer by size); they replace the kit defaults."
+fi
 kit_inject "$core"

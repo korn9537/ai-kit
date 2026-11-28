@@ -118,6 +118,53 @@ export function checkBatch(b) {
     if (b[k] !== undefined && !Array.isArray(b[k])) throw new Error(`batch ${b.id}: ${k} is a list`);
 }
 
+export const MODEL_AGENTS = ["committer", "change-reviewer", "business-analyst", "decider", "explorer", "doc-writer", "subagent"];
+export const MODEL_NAMES = ["sonnet", "opus", "haiku", "fable"];
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+// config.models cleaned: an unknown key or bad value is left out with a warning, never an error
+export function cleanModels(raw) {
+  const warnings = [];
+  const out = {};
+  if (raw === undefined) return { models: null, warnings };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { models: null, warnings: ["models is an object of agent -> {model, effort}, left out"] };
+  const entry = (path, v) => {
+    const e = {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return warnings.push(`models.${path} is not an object, left out`), e;
+    for (const [k, x] of Object.entries(v)) {
+      if (k === "model" && MODEL_NAMES.includes(x)) e.model = x;
+      else if (k === "effort" && EFFORTS.includes(x)) e.effort = x;
+      else warnings.push(`models.${path}.${k} is ${JSON.stringify(x)}, left out: model is ${MODEL_NAMES.join("/")}, effort is ${EFFORTS.join("/")}`);
+    }
+    return e;
+  };
+  for (const [agent, v] of Object.entries(raw)) {
+    if (!MODEL_AGENTS.includes(agent)) {
+      warnings.push(`models.${agent} is not a kit agent, left out: ${MODEL_AGENTS.join(", ")}`);
+      continue;
+    }
+    if (agent !== "committer") {
+      const e = entry(agent, v);
+      if (Object.keys(e).length) out[agent] = e;
+      continue;
+    }
+    if (!v || typeof v !== "object" || Array.isArray(v)) {
+      warnings.push("models.committer is an object of light/normal/heavy, left out");
+      continue;
+    }
+    const c = {};
+    for (const [size, sv] of Object.entries(v)) {
+      if (!SIZES.includes(size)) warnings.push(`models.committer.${size} is not light, normal or heavy, left out`);
+      else {
+        const e = entry(`committer.${size}`, sv);
+        if (Object.keys(e).length) c[size] = e;
+      }
+    }
+    if (Object.keys(c).length) out.committer = c;
+  }
+  return { models: Object.keys(out).length ? out : null, warnings };
+}
+
 // the job-level cap on a committer's size; plan.mjs write and continuous.mjs init both refuse another value
 export function checkMaxSize(args) {
   if (args.maxSize !== undefined && !SIZES.includes(args.maxSize)) throw new Error(`maxSize is light, normal or heavy: ${args.maxSize}`);
@@ -172,9 +219,9 @@ export function progress(plan, commits) {
 }
 
 // run-plan.js counts a waitsFor id outside the run as not committed, so a committed one leaves the list
-export function resumeArgs(plan, commits, plugin, maxSize) {
+export function resumeArgs(plan, commits, plugin, maxSize, models) {
   const batches = plan.batches
     .filter((b) => !commits.has(b.id))
     .map((b) => ({ ...b, waitsFor: (b.waitsFor || []).filter((w) => !commits.has(w)) }));
-  return { request: plan.request, plugin, job: plan.job, ...(maxSize ? { maxSize } : {}), batches };
+  return { request: plan.request, plugin, job: plan.job, ...(maxSize ? { maxSize } : {}), ...(models ? { models } : {}), batches };
 }

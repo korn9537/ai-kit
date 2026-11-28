@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.65.0
+
+A project can set the model and effort of each kit agent in `ai/kit/config.json`. No project needs to edit anything.
+
+- `models` config key: per agent (`committer` by size `light`/`normal`/`heavy`, `change-reviewer`, `business-analyst`,
+  `decider`, `explorer`, `doc-writer`, `subagent` for any other general-purpose or Explore launch) a partial
+  `{model, effort}`; an absent field keeps the kit default. Model is sonnet, opus, haiku or fable; effort low, medium,
+  high, xhigh or max. An unknown key or bad value is left out with a warning, never fails a run.
+- Where it applies: `plan.mjs` puts it into the run-plan args (after `committer.maxSize` clamps the size) and
+  `run-plan.js` applies it to the committers and reviewers; `hooks/session-start.sh` lists the overrides in the
+  injected context for the main session's own Agent calls; `review-before-stop.sh`, `ask-guard.sh` and
+  `agent-model-guard.sh` name the override in their messages; docs and the delegate skill say it replaces the default.
+- `kit.mjs check` warns about an invalid `models`.
+- The usage digest shows a fable model by name instead of its raw id.
 ## 2.64.0
 
 A batch judged by eye can say so: its Done when names screenshots, the committer saves them and the reviewers read

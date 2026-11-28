@@ -34,6 +34,8 @@ $ARGUMENTS starting with `queue`: follow §Queue.
      names screenshot files (same section); `plan.mjs write` refuses one that names none.
    - `maxSize`: `light`, `normal` or `heavy`, only when `ai/kit/config.json` `committer.maxSize` is set; no committer
      call runs above it.
+   - `models`: never written by the main session; `plan.mjs` adds `ai/kit/config.json` `models` to the args file it
+     writes, and `run-plan.js` applies it to the committers and reviewers.
 3. **Run**: write the args to a temp file and run `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan.mjs write <file>` from the
    project root (`plan-batching.md` §Plan file; a refusal names what to fix; a `shared` key in its output lists files
    two briefs name: merge those batches per §Plan file before going on). Then Workflow with `scriptPath` the printed

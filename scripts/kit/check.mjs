@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { planWarnings } from "../plan.mjs";
+import { cleanModels } from "../lib/plan-file.mjs";
 import { transcriptsDir } from "../lib/usage-collect.mjs";
 import { usageBufDir } from "../lib/state-dirs.mjs";
 import { readSent, transcriptOf } from "../lib/usage-send.mjs";
@@ -294,6 +295,9 @@ function problems({ text, conf, error }) {
               }
           }
         }
+        if (conf.models !== undefined)
+          for (const w of cleanModels(conf.models).warnings)
+            out.push(`ai/kit/config.json ${w} (fix: the plugin's README config table, models)`);
         const doc = conf.shared_checkout_doc;
         if (typeof doc === "string" && !existsSync(isAbsolute(doc) ? doc : at(doc)))
           out.push(

@@ -36,8 +36,11 @@ const higher = (a, b) => (rank(a) >= rank(b) ? sizeOf(a) : sizeOf(b))
 const sized = (planned) => {
   const p = sizeOf(planned)
   const ran = cap && rank(p) > rank(cap) ? cap : p
-  return { size: { planned: p, ran }, opts: { ...TIERS[ran] } }
+  return { size: { planned: p, ran }, opts: { ...TIERS[ran], ...input.models?.committer?.[ran] } }
 }
+// the project's models (ai/kit/config.json, read by plan.mjs): committer by size above, the reviewer here
+const REV = { ...input.models?.['change-reviewer'] }
+if (input.models) log(`project models apply: ${Object.keys(input.models).join(', ')}`)
 const tag = (z) => (z.size.ran === 'normal' ? '' : ` [${z.size.ran}]`)
 
 const COMMIT = {
@@ -269,7 +272,7 @@ async function reviewChain(b, r, need) {
     return
   }
   const rv = await agent(reviewPrompt(b, r.hash), {
-    label: `review: [${b.id}] ${b.title}`, phase: 'Review', agentType: 'ai-kit:change-reviewer', schema: REVIEW,
+    label: `review: [${b.id}] ${b.title}`, phase: 'Review', agentType: 'ai-kit:change-reviewer', schema: REVIEW, ...REV,
   })
   if (!rv || !rv.reviewed) {
     r.review = `not reviewed: ${rv ? rv.checked : 'reviewer failed or was skipped'}`
@@ -305,7 +308,7 @@ async function reviewChain(b, r, need) {
   leftOpen(r, fx)
   const fresh = confirmed.some((f) => f.dataRule)
   const rc = await agent(recheckPrompt(b, r.hash, fx.hash, confirmed, fresh), {
-    label: `review: [${b.id} recheck] ${b.title}`, phase: 'Fix', agentType: 'ai-kit:change-reviewer', schema: REVIEW,
+    label: `review: [${b.id} recheck] ${b.title}`, phase: 'Fix', agentType: 'ai-kit:change-reviewer', schema: REVIEW, ...REV,
   })
   if (!(rc && rc.reviewed)) {
     r.recheck = `not re-checked: ${rc ? rc.checked : 'reviewer failed or was skipped'}`
@@ -329,7 +332,7 @@ async function reviewChain(b, r, need) {
       jobFiles = [...new Set([...jobFiles, ...(fx2.files || [])])]
       const fresh2 = left.some((f) => f.dataRule)
       const rc2 = await agent(recheckPrompt(b, `${r.hash} ${fx.hash}`, fx2.hash, left, fresh2), {
-        label: `review: [${b.id} recheck] ${b.title}`, phase: 'Fix', agentType: 'ai-kit:change-reviewer', schema: REVIEW,
+        label: `review: [${b.id} recheck] ${b.title}`, phase: 'Fix', agentType: 'ai-kit:change-reviewer', schema: REVIEW, ...REV,
       })
       if (!(rc2 && rc2.reviewed)) {
         r.recheck2 = `not re-checked: ${rc2 ? rc2.checked : 'reviewer failed or was skipped'}`
@@ -372,7 +375,7 @@ const planPrompt = [
 ].join('\n')
 let review = null
 try {
-  if (batches.length > 1) review = await agent(planPrompt, { label: 'review: plan', phase: 'Plan review', agentType: 'ai-kit:change-reviewer', schema: PLAN_REVIEW })
+  if (batches.length > 1) review = await agent(planPrompt, { label: 'review: plan', phase: 'Plan review', agentType: 'ai-kit:change-reviewer', schema: PLAN_REVIEW, ...REV })
 } catch (e) {
   log(`plan review failed: ${e && e.message}`)
 }

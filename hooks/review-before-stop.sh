@@ -323,11 +323,19 @@ if [[ "$state" == none && -n "$changed" && "$changed" != *"(git diff failed)"* &
   exit 0
 fi
 
+# a project override (config.json models) replaces the frontmatter model and effort
+rov="$(kit_model_override change-reviewer)"
+rtxt="opus, medium effort from its
+frontmatter; pass no model or effort"
+rfb='model \"opus\", effort \"medium\"'
+if [[ -n "$rov" ]]; then
+  rtxt="the project sets $rov in ai/kit/config.json models; pass them on the Agent call"
+  rfb="$rov (the project's models override)"
+fi
 launch="launch a fresh Agent with subagent_type \"ai-kit:change-reviewer\", run_in_background: true, one for the whole job, launched once when the job's last
 commit is made (a stop before it, the job going on in a later turn: review what is there so far, and a later stop
-reviews only what came after), never an earlier review's reviewer (opus, medium effort from its
-frontmatter; pass no model or effort). Agent type not loaded (plugin
-enabled mid-session): general-purpose with model \"opus\", effort \"medium\", description containing \"review\", told to follow
+reviews only what came after), never an earlier review's reviewer ($rtxt). Agent type not loaded (plugin
+enabled mid-session): general-purpose with $rfb, description containing \"review\", told to follow
 $kit_plugin/agents/change-reviewer.md (\${CLAUDE_PLUGIN_ROOT} = $kit_plugin). Brief: the user's request in their
 words, the summary's Done when checks if one was shown, the job's commits (\`git log --format=%h --grep '^Job: <id>$'\`), the files listed below (all of them: a cut list names the file that holds the rest) and their
 \`git diff <first>^..HEAD -- <files> ':(exclude)ai/usage'\` (first = the job's first commit; other sessions share

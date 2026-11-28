@@ -139,7 +139,7 @@ function totals(agents, prices) {
   return [priced ? fmtUsd(usd) : "", unpriced ? `${fmtTok(unpriced)} tok unpriced` : ""].filter(Boolean).join(" + ") || "$0.00";
 }
 
-export const modelShort = (m) => one(String(/opus|sonnet|haiku/.exec(m ?? "")?.[0] ?? (m || "?")), 30);
+export const modelShort = (m) => one(String(/opus|sonnet|haiku|fable/.exec(m ?? "")?.[0] ?? (m || "?")), 30);
 
 // money false (config usage.money; a subscription bills no tokens) shows input-equivalent tokens only.
 export function summaryLine(rec, sessionRecs, prices, { money = true } = {}) {

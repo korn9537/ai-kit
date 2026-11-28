@@ -74,6 +74,19 @@ kit_conf() {
   printf '%s' "${v:-$2}"
 }
 
+# kit_model_override <agent>: the config.json models entry as "model X, effort Y" (valid fields only), empty when none;
+# committer lists its sizes: "light model X, effort Y; heavy ..."
+kit_model_override() {
+  [[ -f "$kit_config" ]] || return 0
+  jq -r --arg a "$1" '
+    def ok: [(.model // empty | select(IN("sonnet","opus","haiku","fable")) | "model " + .),
+             (.effort // empty | select(IN("low","medium","high","xhigh","max")) | "effort " + .)] | join(", ");
+    (.models[$a] // empty) as $e
+    | if ($e | type) != "object" then empty
+      elif $a == "committer" then [$e | to_entries[] | select(.key | IN("light","normal","heavy")) | (.value | if type == "object" then ok else "" end) as $t | select($t != "") | "\(.key) \($t)"] | join("; ")
+      else $e | ok end' "$kit_config" 2>/dev/null || true
+}
+
 # KIT_REVIEWER_JQ: jq defs shared by the review hooks. kit_is_reviewer takes a tool_input: the change-reviewer type, or
 # a general-purpose (type missing, general-purpose or claude, as agent-model-guard.sh) whose description contains
 # review (any case: CodeReview, rereview; not preview) and does not start "commit:". kit_review_text: a SendMessage

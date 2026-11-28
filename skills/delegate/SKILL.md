@@ -13,7 +13,9 @@ The delegation half of the ai-kit rules (`${CLAUDE_PLUGIN_ROOT}/CLAUDE.core.md` 
   (`${CLAUDE_PLUGIN_ROOT}/docs/plan-batching.md` §Coordinator pipeline). A general-purpose fallback for a kit agent
   (type not loaded) passes that agent's frontmatter model and effort (opus medium for reviewer, BA, decider; sonnet
   medium for committer at size normal); an explorer not loaded, and every other general-purpose or Explore subagent,
-  gets `model: "sonnet"`.
+  gets `model: "sonnet"`. A project's `models` override (listed in the session-start context from
+  `ai/kit/config.json`) replaces that default: pass its model and effort on the call (`models.subagent` for a
+  general-purpose or Explore launch).
 - **Heavy reads go to a subagent** (hook-nudged), plan or not: a browser check (screenshots, page reads, clicking
   through a flow) or a search likely to need more than about three reads or greps. Finding what a summary, plan or
   brief needs (where the code is, what it does today, which files a change touches) is such a search: one
@@ -28,8 +30,9 @@ The delegation half of the ai-kit rules (`${CLAUDE_PLUGIN_ROOT}/CLAUDE.core.md` 
   check or find and what comes back: pass or fail with the evidence, or a `file:line` list. The main session reads
   that report, never the pages, screenshots or raw output; every later call re-reads them. One screenshot or one
   `grep -n` the next edit needs stays. A code search is an `ai-kit:explorer`; a browser check or another heavy read
-  is a general-purpose subagent with `model: "sonnet"` (hook-guarded; a kit-agent fallback follows the Agent model
-  bullet); another typed agent (web-fetch) keeps its own model. It returns evidence; the main session judges.
+  is a general-purpose subagent with `model: "sonnet"` or the project's `models.subagent`
+  (hook-guarded; a kit-agent fallback follows the Agent model bullet); another typed agent (web-fetch) keeps its own
+  model. It returns evidence; the main session judges.
 - **Code past the small-change limit goes to a commit subagent**, one item or several. Once the summary (or BA) is
   done and no go is pending (`ai-kit:summarize`), or the files are named for a change that needs neither, the change
   goes out as `ai-kit:committer` batches per `${CLAUDE_PLUGIN_ROOT}/docs/plan-batching.md` §Coordinator pipeline, each

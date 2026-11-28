@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { isMain } from "./lib/is-main.mjs";
 import { planRunDir, reviewDir as reviewDirOf } from "./lib/state-dirs.mjs";
 import { readRun } from "./lib/workflow-run.mjs";
-import { COLUMNS, JOB, SIZES, checkBatch, checkMaxSize, merge, ordered, parse, progress, render, resumeArgs } from "./lib/plan-file.mjs";
+import { COLUMNS, JOB, SIZES, checkBatch, checkMaxSize, merge, ordered, parse, progress, render, resumeArgs, cleanModels } from "./lib/plan-file.mjs";
 import { liveStatus, nodePath } from "./lib/plan-live.mjs";
 
 export { JOB, checkBatch, checkMaxSize, merge, ordered, parse, progress, render, resumeArgs, SIZES } from "./lib/plan-file.mjs";
@@ -26,6 +26,15 @@ function configMaxSize(root) {
   }
   if (v === undefined) return {};
   return SIZES.includes(v) ? { maxSize: v } : { warning: `ai/kit/config.json committer.maxSize is ${JSON.stringify(v)}, left out: use light, normal or heavy` };
+}
+
+// models of the project's config (cleaned; bad entries are warnings), the overrides run-plan.js applies
+export function configModels(root) {
+  try {
+    return cleanModels(JSON.parse(readFileSync(join(root, "ai", "kit", "config.json"), "utf8"))?.models);
+  } catch {
+    return { models: null, warnings: [] };
+  }
 }
 
 function statusLine(plan, commits) {
@@ -569,8 +578,10 @@ export function resume(root, job, plugin) {
   mkdirSync(dir, { recursive: true });
   const argsFile = join(dir, `plan-${plan.job}.args.json`);
   const { maxSize, warning } = configMaxSize(root);
-  writeFileSync(argsFile, `${JSON.stringify(resumeArgs(plan, commits, plugin, maxSize), null, 2)}\n`);
-  return { ...out, ...staleFiles(root, plan), argsFile, ...(warning ? { warnings: [warning] } : {}) };
+  const { models, warnings: mw } = configModels(root);
+  writeFileSync(argsFile, `${JSON.stringify(resumeArgs(plan, commits, plugin, maxSize, models), null, 2)}\n`);
+  const warnings = [...(warning ? [warning] : []), ...mw.map((w) => `ai/kit/config.json ${w}`)];
+  return { ...out, ...staleFiles(root, plan), argsFile, ...(warnings.length ? { warnings } : {}) };
 }
 
 // Workflow loads no scriptPath outside the session: run a copy below the cwd, kept out of git status by info/exclude;

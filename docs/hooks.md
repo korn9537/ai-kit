@@ -34,7 +34,8 @@ Hooks (each exits silently when the project has no `ai/kit/`):
   `claude` or none) or an `Explore` launched without a `model`, which would inherit the main session's opus; pass
   `sonnet`, except a fallback for a kit agent, which passes that agent's frontmatter model and effort (`opus` medium
   for the reviewer, business-analyst and decider, `sonnet` medium for the committer at size `normal`; `sonnet` low
-  for `light`, `opus` high for `heavy`).
+  for `light`, `opus` high for `heavy`). A `models` entry in `ai/kit/config.json` replaces the default for its agent,
+  and the message names it (`models.subagent` for the general-purpose launch).
 - `handoff-nudge.sh` (UserPromptSubmit) adds a note once the context passes `handoff.max_context` tokens: a "Next
   session" prompt when the task ends. From `handoff.fresh_after` (100000; 0 is off) tokens further on, once that note
   was given, a new prompt gets a note to open the reply by offering a fresh session or `/compact`. It never blocks and

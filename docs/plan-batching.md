@@ -139,8 +139,9 @@ left to run.
 - A batch is one commit. A sweep over many modules (one rule fixed everywhere, a lint backlog) is one batch per
   module or per about ten files, never one subagent for the whole sweep: its context grows with every file read.
 - The Agent call carries the batch's size: `light` → `model: "sonnet"`, `effort: "low"`; `normal` → no model or
-  effort (the committer's frontmatter holds: sonnet, medium); `heavy` → `model: "opus"`, `effort: "high"`. Never
-  `xhigh` or `max` automatically. `maxSize` (args, from `ai/kit/config.json` `committer.maxSize`) clamps every
+  effort (the committer's frontmatter holds: sonnet, medium); `heavy` → `model: "opus"`, `effort: "high"`;
+  `models.committer.<size>` in `ai/kit/config.json` replaces any field of that tier (applied after `maxSize` clamps).
+  Never `xhigh` or `max` automatically. `maxSize` (args, from `ai/kit/config.json` `committer.maxSize`) clamps every
   committer call down to it. A fix in the workflow runs at `heavy` when a CONFIRMED finding is `dataRule` (the code
   already broke a settled rule, so the fix repairs correctness rather than reads the rule anew). Otherwise each file
   a finding names takes the size of the batch whose commit holds it (partial included), else of a batch with no
