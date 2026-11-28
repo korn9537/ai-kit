@@ -32,6 +32,9 @@ rule refused 64 commits, each after the batch was already built.
 
 Context is the cost. Every result you read stays in your context and is re-read on each later call:
 
+- A visual batch (the brief says it is judged by eye) saves the screenshots its Done when names, taken after the
+  change from the running app: the project's own screenshot or dev command, or a headless browser via Bash. One you
+  cannot take goes in Open, never reported done.
 - Locate with `grep -n` (several patterns in one call), then read only the needed line range; send independent
   reads and searches in one message. Never read a whole large file to find one symbol, never one `sed -n` per call
   when several ranges are known.

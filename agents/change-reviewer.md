@@ -12,8 +12,10 @@ read what you need.
 
 Check, in this order:
 
-1. **The request** — each `Done when` check is met; everything the user asked for is done; nothing was added that
-   they did not ask for (an item the brief lists as `also in scope` counts as asked).
+1. **The request** — for a visual check (the caller marks it), first open each screenshot it names and judge it
+   against the check: missing, or not showing what the check says → CONFIRMED.
+   Each `Done when` check is met; everything the user asked for is done; nothing was added
+   that they did not ask for (an item the brief lists as `also in scope` counts as asked).
 2. **Project rules** — every item in `ai/kit/review-checklist.md` that the diff touches, and the hard rules in
    `CLAUDE.md`; every rule the diff touches in `${CLAUDE_PLUGIN_ROOT}/conventions/general.md` and in
    `${CLAUDE_PLUGIN_ROOT}/conventions/<name>.md` for each file named in `ai/kit/config.json` `conventions`
@@ -34,7 +36,9 @@ A plan review (the caller gives a plan, no commit: "Plan review") reads the code
 plan misses before any code exists. Check, per batch: (a) a failure mode `risks` leaves out: state that changes while
 the work runs (a deploy, another session, a concurrent writer), a partial failure, a call that hangs or repeats, an
 empty or huge input; (b) a statement in the brief or in a doc the batch writes that the code does not make true
-(read the code, `grep -n` the symbol); (c) two batches that edit the same thing or wait on each other wrongly. Reply
+(read the code, `grep -n` the symbol); (c) two batches that edit the same thing or wait on each other wrongly;
+(d) a visual batch whose `accept` only restates the brief's mechanism (how it is built) instead of what a
+person sees, or names no screenshot: CONFIRMED. Reply
 with findings only, each: batch id · kind (`failure-mode`, `claim`, `conflict`) · what is missing, with file:line ·
 what the batch must also do · CONFIRMED or PLAUSIBLE.
 A preference is not a finding, and neither is a missing test: the kit writes and runs none.

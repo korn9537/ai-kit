@@ -112,7 +112,7 @@ A project holds its own settings in `ai/kit/` and two git shims in `.githooks/` 
 | `scripts/decider.mjs` | `sync` (log verdicts), `guard` (for `ask-guard.sh`), `report` |
 | `scripts/jobs.mjs` | job listing and revert plan from the `Job:` trailer |
 | `scripts/plan.mjs` | plan file `ai/plans/<job>.md`: write (refuses a `heavy` batch naming more than 5 code files, `heavyFiles`; one the plan file already holds passes unless it names more), status from commits, resume (with `stale` since the plan's base and a live `running` marker), close, live, scope (the paths the plan names plus its commits' files; `--outside` filters stdin paths), queue (open plans oldest first, `shared` paths), mark and unmark (the run marker); the file format is in `scripts/lib/plan-file.mjs` and `live` in `scripts/lib/plan-live.mjs`, both re-exported |
-| `scripts/lib/plan-file.mjs` | the plan file format and batch rules: `render`, `parse`, `merge`, `ordered`, `checkBatch`, `checkMaxSize`, `progress`, `resumeArgs`, `JOB`, `SIZES` |
+| `scripts/lib/plan-file.mjs` | the plan file format and batch rules: `render`, `parse`, `merge`, `ordered`, `checkBatch` (also `visual` batches: accept names a screenshot path), `checkMaxSize`, `progress`, `resumeArgs`, `JOB`, `SIZES` |
 | `scripts/lib/plan-live.mjs` | `plan.mjs live`: `liveStatus` (one line per batch from a workflow transcript dir), `parseLabel`, `nodePath` |
 | `scripts/continuous.mjs` | next step of a continuous run, from its state file; `init` refuses a wide heavy batch as `plan.mjs write` does |
 | `scripts/queue.mjs` | queue state of `/ai-kit:continuous queue`: jobs in order, current job, outcomes, approvals |
@@ -126,7 +126,7 @@ A project holds its own settings in `ai/kit/` and two git shims in `.githooks/` 
 
 | File | Role |
 |---|---|
-| `workflows/run-plan.js` | Workflow script: plan review, a committer per batch, one reviewer for the whole job, CONFIRMED fixes, a re-check, one more round |
+| `workflows/run-plan.js` | Workflow script: plan review, a committer per batch (a visual batch saves its Done when screenshots, and the job reviewer reads them first), one reviewer for the whole job, CONFIRMED fixes, a re-check, one more round |
 
 ### docs/ (read by agents on demand)
 
@@ -235,7 +235,7 @@ Each step names the file that does it.
 3. Per batch: a `committer` implements, verifies once and commits with the `Job:` and `Batch:` trailers;
    `review-needed.sh` says whether the commit has a code line. After the last commit one fresh `change-reviewer`
    reviews the whole job (the files its commits touched, first commit's parent to the last), none when no commit
-   has a code line.
+   has a code line; a `visual` batch's Done when names screenshots the committer saves and the reviewer reads first.
 4. CONFIRMED findings go to a fix committer, then a narrow re-check; the workflow does one more round for what is left.
 5. A batch counts as committed by its `Batch:` trailer (`plan.mjs status`, `resume`). The main session writes the
    one report from the batch reports and the job review (`docs/handoffs.md` §Back).

@@ -79,7 +79,8 @@ commit's job, named by this session's own commit, committer brief or Workflow ru
 changed code path is one the plan names (`plan.mjs scope <job>`: paths, root files, directories, globs and
 `<placeholder>` paths in its briefs, accept, risks, tests and alsoInScope) or a file the job's commits touched; an
 edit outside that set is reviewed as usual, and the ask names it. After a Bash edit the changed paths are everything
-changed in the checkout since the snapshot, so another session's file counts as outside.
+changed in the checkout since the snapshot, except a clean path whose every commit since the session began carries
+the `Job:` trailer of a job this session did not name; any other path counts as outside.
 
 `usage.enabled` (default `true`) turns the usage records off with `false`; `usage.endpoint` (default
 `https://ai-kit-usage.maybix.com`, env `AI_KIT_USAGE_ENDPOINT` overrides) is the server they go to;

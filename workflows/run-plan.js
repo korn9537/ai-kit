@@ -131,6 +131,14 @@ const later = (b) => {
 const trailer = (b) => `Add the trailer line \`Batch: ${b.id}\` just above the Job trailer.`
 // the result the batch must reach, set before the work: the committer builds to it and the reviewer checks it first
 const done = (b) => ((b.accept || []).length ? ['Done when:', ...b.accept.map((a) => `- ${a}`)].join('\n') : '')
+// a visual batch is judged by eye: its Done when names screenshots; the job's own entry carries those checks
+const shots = (b) => (b.isJob ? b.visualChecks || [] : b.visual ? b.accept || [] : [])
+const visualNote = (b) =>
+  shots(b).length
+    ? ['This batch is judged by eye: save each screenshot named in Done when at that path (a git-ignored repo path or an',
+        'absolute temp path), taken after the change from the running app. A shot you could not take goes in the',
+        "report's open items, never reported done."].join('\n')
+    : ''
 // what the plan expects to go wrong, set before the work like Done when
 const plan = (b) =>
   (b.risks || []).length
@@ -158,7 +166,7 @@ const owed = (b) => {
   return items.length ? ['Also owed by this batch (plan review):', ...items.map((i) => `- ${i}`)].join('\n') : ''
 }
 const commitPrompt = (b) =>
-  [`Batch ${b.id}: ${b.title}`, where, '', b.brief, '', done(b), plan(b), found(b), b.verify ? `Verify: ${b.verify}` : '', job, trailer(b), later(b), report].join('\n')
+  [`Batch ${b.id}: ${b.title}`, where, '', b.brief, '', done(b), visualNote(b), plan(b), found(b), b.verify ? `Verify: ${b.verify}` : '', job, trailer(b), later(b), report].join('\n')
 
 const scope = (b) => (b.alsoInScope || []).map((s) => `also in scope: ${s} (coordinator)`).join('\n')
 // the one review covers the whole job: from the first commit's parent to the last, only the files the job's commits
@@ -177,6 +185,9 @@ const reviewPrompt = (b, hash) =>
     scope(b),
     done(b),
     owed(b),
+    shots(b).length
+      ? `Visual checks: Read each screenshot these name (the Read tool shows images) and judge it against the check before reading the diff; a missing screenshot, or one that does not show what the check says, is CONFIRMED.\n${shots(b).map((a) => `- ${a}`).join('\n')}`
+      : '',
     `Read, not the work tree, and review as one change: ${jobRange(hash)}`,
   ].join('\n')
 
@@ -196,6 +207,7 @@ const fixPrompt = (b, hash, fs) =>
     `commit "${fixSubject(b.title)}". The rules were read for the job: read only the rule a finding names.`,
     job,
     where,
+    visualNote(b),
     '',
     list(fs),
     '',
@@ -350,10 +362,11 @@ const planPrompt = [
   'data; transactions, concurrency or idempotency. Business rules or calculations that a BA report and the brief already',
   'settle stay normal. light fits docs-only, copy, config values, a codemod run, a rename or a move-only change. A size',
   'that does not fit is a PLAUSIBLE finding (kind claim) naming the batch.',
+  'Visual batches (header shows visual): a visual batch whose accept only restates the brief\'s mechanism (how it is built) instead of what a person sees, or names no screenshot, is a CONFIRMED finding (kind claim).',
   'File size: a batch that edits a code file over 40,000 characters at HEAD (not bytes: `git cat-file -s HEAD:<path>` at most 40000 is under it; above that, `git show HEAD:<path> | wc -m` in a UTF-8 locale) without a move-only split',
   'planned before it is a CONFIRMED finding (kind claim): the pre-commit refuses such an edit (conventions/general.md item 12).',
   ...batches.flatMap((b) => [
-    '', `Batch ${b.id} (size ${sizeOf(b.size)}): ${b.title}${(b.waitsFor || []).length ? ` (waits for ${b.waitsFor.join(', ')})` : ''}`,
+    '', `Batch ${b.id} (size ${sizeOf(b.size)}${b.visual ? ', visual' : ''}): ${b.title}${(b.waitsFor || []).length ? ` (waits for ${b.waitsFor.join(', ')})` : ''}`,
     b.brief, done(b), plan(b), scope(b),
   ]),
 ].join('\n')
@@ -426,6 +439,7 @@ if (made.length) {
   const jb = {
     id: 'job', isJob: true, title: `review findings of ${input.job}`, brief: batches.map((b) => `${b.id}: ${b.title}\n${b.brief}`).join('\n\n'),
     accept: batches.flatMap((b) => b.accept || []),
+    visualChecks: batches.filter((b) => b.visual).flatMap((b) => b.accept || []),
     risks: batches.flatMap((b) => b.risks || []), verify: [...new Set(batches.map((b) => b.verify).filter(Boolean))].join(' && '),
     alsoInScope: batches.flatMap((b) => b.alsoInScope || []),
     sizeAt: (where) => findingSize(where, batches, results),

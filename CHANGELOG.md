@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.64.0
+
+A batch judged by eye can say so: its Done when names screenshots, the committer saves them and the reviewers read
+them first; the Stop hook no longer asks for review of another session's job commits. No project needs to edit anything.
+
+- `visual` batch field (#68): `plan.mjs write` and `continuous.mjs init` refuse a visual batch whose `accept` names no
+  image file; the committer and fix prompts say to save the shots; the plan review treats an accept that only restates
+  the mechanism, or names no shot, as CONFIRMED; the job reviewer reads each shot before the diff. #68's heavy-for-look
+  part was left out: `heavy` stays code-level difficulty.
+- `hooks/review-before-stop.sh` (#65): after a Bash write, a clean path whose every commit since the session began
+  carries a `Job:` trailer of a job this session did not name no longer counts as changed.
+
 ## 2.63.0
 
 The large-file rule counts characters, so Thai copy no longer trips it at a third of the size; a component

@@ -26,6 +26,9 @@ upgrades). Goal: each file is read, verified and reviewed once per batch, not on
      now names more. A committer's context grows with every call, so a long opus batch costs the most of any
      role (kit 2.50.0: the five opus committers with 120 calls or more, 6 to 13 files each, were 42% of the opus
      committer cost, at a mean peak of 322k; kit 2.58.2: the 38 opus committers were 58% of the commit role's cost).
+   **Visual** (`visual`, optional boolean, not a size): true when the result is judged by eye. Its `accept` states
+   what a person sees and names the screenshot file(s) the committer saves (a `.png` path); `plan.mjs write` refuses
+   a visual batch whose `accept` names none.
 4. **Order**: a batch waits for another only when it needs that batch's code, schema or output, or shares a file or
    resource with it. Show the plan (batches, their items, what waits for what). An owner decision open → wait
    for the owner's go; none → go on, the user may correct it.
@@ -46,6 +49,8 @@ anyway is found before the code exists. Each batch carries, set when the plan is
   and specs, and the job's reviewer reads the code (`hooks/bash-guard.sh` blocks a whole-suite run).
 - `size`: the reviewer checks each batch's size against the criteria in §Before the first edit; one that does not fit
   is a PLAUSIBLE finding (kind claim) naming the batch.
+- `visual`: a visual batch whose `accept` only restates the brief's mechanism (how it is built) instead of what a
+  person sees, or names no screenshot, is a CONFIRMED finding.
 - A statement a doc or brief makes about behavior is checked against the code when written, not after. A
   `path:start-end` from a BA, explorer or decider report of this turn is that check: copy it into the brief, and read
   again only what the report marks assumed or not found, or a file edited since.
@@ -165,6 +170,8 @@ left to run.
   `git diff <first commit>^..<last commit> -- <the job's files> ':(exclude)ai/usage'`, not the work tree, only the
   hunks of this job's commits (another session may commit in between); pass every batch's Done when
   checks; name each item the main session added beyond the user's request, `also in scope: <item> (coordinator)`.
+  A visual batch's checks are marked as visual checks: the reviewer reads each screenshot they name first, and a
+  missing one, or one that does not show what the check says, is CONFIRMED.
 - CONFIRMED fixes go back to the subagent of the commit they concern by SendMessage (it holds the context;
   summary `commit: fix <batch>`; "review" appears nowhere in the summary, <batch> included) once no commit subagent
   runs, then the one re-check. The workflow cannot message an agent again: a fresh committer gets the commit and

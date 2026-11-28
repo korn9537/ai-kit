@@ -30,7 +30,8 @@ $ARGUMENTS starting with `queue`: follow §Queue.
      lists the ids it needs.
      `alsoInScope` lists each item the main session added beyond the request.
      Optional `size` (`light`, `normal` or `heavy`; absent is `normal`) is the committer's model and effort, set per
-     `plan-batching.md` §Before the first edit.
+     `plan-batching.md` §Before the first edit. Optional `visual` (boolean): the result is judged by eye, so `accept`
+     names screenshot files (same section); `plan.mjs write` refuses one that names none.
    - `maxSize`: `light`, `normal` or `heavy`, only when `ai/kit/config.json` `committer.maxSize` is set; no committer
      call runs above it.
 3. **Run**: write the args to a temp file and run `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan.mjs write <file>` from the

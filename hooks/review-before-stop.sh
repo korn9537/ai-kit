@@ -17,7 +17,8 @@
 # or Workflow run names that job → no review until its last batch (the job's one review).
 # Comment-only: nothing but //, one-line /* */ or blank lines changed since the snapshot (review-snapshot.sh: the
 # last review's tree, else the one session-start.sh took), or since the commit before the session began without one → no
-# review. A Bash write is judged by those changed lines, not by the files its command names. Small: at most config
+# review. A Bash write is judged by those changed lines, not by the files its command names; a clean path that only
+# other jobs' commits touched since the session began is dropped (a job this session named stays). Small: at most config
 # review.skip_lines changed code lines, no new file, no path matching review.always, nothing reviewed yet (a fix
 # after a review always goes to its re-check) → no review. Gap: a change to a path no Edit named is not counted when
 # no Bash write was seen (a user hook's formatter, an unrecognized rename, a script that writes files); a repo
@@ -231,16 +232,47 @@ else
     paths="$(git -C "$project" diff --name-only "$base" -- "${specs[@]}" ':(exclude)*.md' ':(exclude)ai/usage' || true)"
   fi
 fi
-# mid-job: the job of the last commit has a plan.mjs plan with batches left, and this session itself named that job
-# → the job's one review comes after its last batch, not at this stop. Named = one of its own tool calls: a Bash
-# `git commit` carrying the trailer, a committer brief carrying it, or a Workflow run of that job (its args, or the
-# job's staged copy `run-plan-<job>.js` it was launched from with none); the exact id, so
-# `git log` output in a tool result or a job sharing its prefix does not count, and another session's plan never does.
-# Only while every path changed since the snapshot is one the plan names (its briefs, accept, tests, alsoInScope) or a
-# file the job's commits touched (plan.mjs scope): an edit outside it goes to the normal review, naming the paths.
-# After a Bash edit the paths are everything changed since the snapshot, another session's file included: that cannot
-# be told apart, so such a file asks for review. A kit error (no node, scope failing) passes, as before
-outside=""
+# via Bash: drop a clean path whose every commit since the session began has a Job trailer and none of those jobs is
+# one this session named (another session's job commit); a dirty path or a commit without a trailer stays
+if grep -qxF '(via Bash)' <<<"$files" && [[ -n "$paths" ]]; then
+  s_since="$(jq -R 'fromjson? // empty | .timestamp // empty' -r "$transcript" | head -1 || true)"
+  if [[ -n "$s_since" ]]; then
+    dirty="$( (git -C "$project" diff --name-only HEAD -- . || true; git -C "$project" ls-files --others --exclude-standard || true) )"
+    kept=""
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      if ! grep -qxF -- "$p" <<<"$dirty"; then
+        log="$(git -C "$project" log --since="$s_since" --format='%H%x1f%(trailers:key=Job,valueonly,separator=%x2c)' -- ":(literal)$p" 2>/dev/null || true)"
+        ok=1
+        [[ -n "$log" ]] || ok=0
+        while IFS=$'\x1f' read -r _ ids; do
+          [[ -n "${ids// /}" ]] || { ok=0; break; }
+          for id in ${ids//,/ }; do
+            [[ -n "$(jq -R --arg job "$id" "fromjson? // empty | $named_jq" "$transcript" 2>/dev/null | head -n 1 || true)" ]] && ok=0
+          done
+        done <<<"$log"
+        ((ok)) && continue
+      fi
+      kept+="$p"$'\n'
+    done <<<"$paths"
+    kept="${kept%$'\n'}"
+    [[ -n "$kept" ]] || exit 0
+    if [[ "$kept" != "$paths" ]]; then
+      paths="$kept"
+      specs=()
+      while IFS= read -r f; do specs+=(":(literal)$f"); done <<<"$paths"
+      new_files="$(git -C "$project" ls-files --others --exclude-standard -- "${specs[@]}" ':(exclude)*.md' ':(exclude)ai/usage' || true)"
+      if [[ -n "$snapshot" ]]; then
+        new_files+=$'\n'"$(git -C "$project" diff --name-only --diff-filter=A "$snapshot" "$now_tree" -- "${specs[@]}" || true)"
+        changed="$(code_since "$snapshot" "$now_tree")"
+      else
+        new_files+=$'\n'"$(git -C "$project" diff --name-only --diff-filter=A "$base" -- "${specs[@]}" || true)"
+        changed="$(code_since "$base")"
+      fi
+      [[ -z "$changed" && -z "${new_files//$'\n'/}" ]] && exit 0
+    fi
+  fi
+fi
 read -r -d '' named_jq <<'JQ' || true
   ("(^|[\\n\\t \"'`])Job: " + $job + "($|[\\n\\t \"'`])") as $re
   | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | (.input // {}) as $i
@@ -251,6 +283,16 @@ read -r -d '' named_jq <<'JQ' || true
         or (($i.scriptPath // "") | test("(^|[/\\\\])run-plan-" + $job + "\\.js$")))))
   | "named"
 JQ
+# mid-job: the job of the last commit has a plan.mjs plan with batches left, and this session itself named that job
+# → the job's one review comes after its last batch, not at this stop. Named = one of its own tool calls: a Bash
+# `git commit` carrying the trailer, a committer brief carrying it, or a Workflow run of that job (its args, or the
+# job's staged copy `run-plan-<job>.js` it was launched from with none); the exact id, so
+# `git log` output in a tool result or a job sharing its prefix does not count, and another session's plan never does.
+# Only while every path changed since the snapshot is one the plan names (its briefs, accept, tests, alsoInScope) or a
+# file the job's commits touched (plan.mjs scope): an edit outside it goes to the normal review, naming the paths.
+# After a Bash edit a dirty path or one with a commit lacking a Job trailer is kept, so it asks for review. A kit error
+# (no node, scope failing) passes, as before
+outside=""
 if command -v node >/dev/null 2>&1 && compgen -G "$project/ai/plans/*.md" >/dev/null; then
   job="$(git -C "$project" log -1 --format=%B 2>/dev/null | sed -n 's/^Job: \([0-9a-z-]*\)$/\1/p' | tail -n 1 || true)"
   if [[ -n "$job" && -f "$project/ai/plans/$job.md" ]] &&

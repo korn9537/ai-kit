@@ -105,6 +105,13 @@ export function checkBatch(b) {
       throw new Error(`batch ${b.id}: a ${k} entry of "none" says why: "none: <why>"`);
     }
   }
+  // a visual batch is judged by eye: accept says what is seen and names the screenshot files the committer saves
+  if (b.visual !== undefined) {
+    if (typeof b.visual !== "boolean") throw new Error(`batch ${b.id}: visual is true or false`);
+    if (b.visual && !(b.accept || []).some((a) => /\S+\.(png|jpe?g|webp|gif)\b/i.test(a))) {
+      throw new Error(`batch ${b.id}: a visual batch's accept states what is seen on screen and names the screenshot file(s) the committer saves (a .png path)`);
+    }
+  }
   // absent is normal: a plan or args file from before sizes stays valid
   if (b.size !== undefined && !SIZES.includes(b.size)) throw new Error(`batch ${b.id}: size is light, normal or heavy`);
   for (const k of ["waitsFor", "alsoInScope"])
