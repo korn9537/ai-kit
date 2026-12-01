@@ -39,11 +39,11 @@ deploy the project's CLAUDE.md wins. The four owner decision kinds (`ai-kit/docs
   options, the user's words and what you know (when BA ran, its Owner decisions item for the question, sources
   included): DECIDED → act on it without asking; OWNER → ask, its recommendation first. The kit logs each verdict
   (sent to the usage server, `/ai-kit:decisions`).
-- **Summarize before a UI, DB or business-rule change** per the `ai-kit:summarize` skill, loaded before the first
-  edit: a DB or business-rule change, or a request to check how one behaves today, runs `ai-kit:business-analyst`
-  first; the summary ends in 5. Standard it sets or follows · 6. Done when. Touches an owner decision, or the design
-  is still under discussion → show it, end the turn and edit no code until the user says to build. Small jobs
-  (typo, copy, one style value on one screen, move-only refactor, docs) skip it; unsure → summarize.
+- **Summarize before every change, then wait for the user's go** per the `ai-kit:summarize` skill, loaded before the
+  first edit: a DB or business-rule change, or a request to check how one behaves today, runs
+  `ai-kit:business-analyst` first; the summary runs 1. Goal ... 6. Done when. Show it, end the turn and change
+  nothing until the user says to build (`hooks/go-guard.sh` blocks it). No summary when the prompt says go on
+  without one, or for an exact change or a follow-up of an approved job after a `ข้ามสรุป:` line; unsure → summarize.
 - **Screen specs** when `ai/kit/config.json` sets `ui.platforms`: a screen change starts from its spec; rules in
   `ai-kit/docs/screen-specs.md`.
 - **Conventions:** before writing code, read `ai-kit/conventions/general.md` and `ai-kit/conventions/<name>.md` for

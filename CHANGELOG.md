@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.66.0
+
+The main session summarizes every change and waits for the user's go before it builds; a hook holds it to that. No
+project needs to edit anything; `summary.go_guard: false` in `ai/kit/config.json` turns the hook off.
+
+- Skill `ai-kit:summarize` and `CLAUDE.core.md`: a summary before every main-session change, not only UI, DB or
+  business-rule ones; item 1 is now Goal (the request as understood, and the problem); the turn always ends at the
+  summary. No summary when the prompt says go on without one, or, after a visible `ข้ามสรุป:` / `Skip summary:`
+  line, for an exact change or a follow-up of an approved job. Small jobs no longer skip it silently.
+- `hooks/go-guard.sh` (PreToolUse on Edit/Write/MultiEdit/NotebookEdit, Agent/Task, Workflow, Bash): blocks a
+  main-session repo edit, committer or doc-writer launch, Workflow or Bash repo write in a turn that answers no
+  summary (`6. Done when` in the previous turn), unless a prompt of the turn says go on (a line that is or ends in
+  ทำเลย, go ahead, ..., not negated; `/ai-kit:continuous`, `/ai-kit:run-plan`, a continuous tick), a continuous run
+  is live (launches), or the skip line came first. A task notification starts no turn. Subagents pass.
+
 ## 2.65.0
 
 A project can set the model and effort of each kit agent in `ai/kit/config.json`. No project needs to edit anything.

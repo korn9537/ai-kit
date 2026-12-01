@@ -19,6 +19,7 @@ export const HOOK_EVENTS = [
   m("memory-guard", "hooks/lib.sh", "pre", "Blocked: auto-memory", "Blocked: auto-memory (~/.claude/projects/*/memory/) is on this machine only"),
   m("agent-model-guard", "hooks/agent-model-guard.sh", "pre", "Blocked: a general-purpose or Explore subagent without a model",
     "Blocked: a general-purpose or Explore subagent without a model inherits the main session's model"),
+  m("go-guard", "hooks/go-guard.sh", "pre", "Blocked: no go from the user for this change", "Blocked: no go from the user for this change (skill ai-kit:summarize)."),
   m("ask-guard.none", "hooks/ask-guard.sh", "pre", "Blocked: the agent decides; the owner holds only", "Blocked: the agent decides; the owner holds only the four owner kinds"),
   m("ask-guard.decided", "hooks/ask-guard.sh", "pre", "Blocked: ai-kit:decider decided this", "Blocked: ai-kit:decider decided this (DECIDED)"),
   m("ask-guard.unmatched", "hooks/ask-guard.sh", "pre", "Blocked: no ai-kit:decider verdict covers this", "Blocked: no ai-kit:decider verdict covers this question."),

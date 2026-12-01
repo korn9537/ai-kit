@@ -28,11 +28,12 @@ A project holds its own settings in `ai/kit/` and two git shims in `.githooks/` 
 | File | Event | What it does |
 |---|---|---|
 | `hooks/hooks.json` | n/a | wires every script below to its event and matcher |
-| `hooks/lib.sh` | sourced | `kit_enabled`, `kit_conf` (reads `ai/kit/config.json`), project root, path spelling, `kit_core` and `kit_inject` (the core text), `kit_memory_dir`, `kit_memory_re` and `kit_memory_msg` (the memory-dir regex and block message shared by `memory-guard.sh` and `bash-guard.sh`), `kit_state_dir` (the review, usage-cache, usage and decider state folders; twin of `scripts/lib/state-dirs.mjs`), `kit_split_cmd` (splits a Bash line into simple commands; quote characters removed, a quoted text stays one word; heredoc bodies and comments dropped; a `\006`` line marks a backtick; a `\036` line between commands batches them), `kit_bash_writes` (per command of a batch: w, - or r, whether a simple command of it writes into the repo; used by `review-before-stop.sh`), `kit_code_lines`, `kit_review_skippable`, `KIT_REVIEWER_JQ` (the reviewer test shared by `review-snapshot.sh` and `review-before-stop.sh`) |
+| `hooks/lib.sh` | sourced | `kit_enabled`, `kit_conf` (reads `ai/kit/config.json`), project root, path spelling, `kit_core` and `kit_inject` (the core text), `kit_memory_dir`, `kit_memory_re` and `kit_memory_msg` (the memory-dir regex and block message shared by `memory-guard.sh` and `bash-guard.sh`), `kit_state_dir` (the review, usage-cache, usage and decider state folders; twin of `scripts/lib/state-dirs.mjs`), `kit_split_cmd` (splits a Bash line into simple commands; quote characters removed, a quoted text stays one word; heredoc bodies and comments dropped; a `\006`` line marks a backtick; a `\036` line between commands batches them), `kit_bash_writes` (per command of a batch: w, - or r, whether a simple command of it writes into the repo; used by `review-before-stop.sh` and `go-guard.sh`), `kit_code_lines`, `kit_review_skippable`, `KIT_REVIEWER_JQ` (the reviewer test shared by `review-snapshot.sh` and `review-before-stop.sh`) |
 | `hooks/session-context.sh` | SessionStart | injects the first half of `CLAUDE.core.md` |
 | `hooks/session-start.sh` | SessionStart | injects the second half plus notes (unfiled proposals, open plans at most 1,000 characters, auto-memory files, stale unattended copies); writes `<git-common-dir>/ai-kit-root`; records the work tree as the review snapshot; flushes idle usage buffers |
 | `hooks/bash-guard.sh` | PreToolUse Bash | blocks a sweeping `git add`/`git commit -a` (also `xargs git add`, `sh -c "..."` scripts, `git add $(...)`), a build command while `build_guard.port` listens, a Bash write into the auto-memory dir, and a whole test suite (a runner with no filter or path; `ALLOW_FULL_SUITE=1` skips) |
 | `hooks/memory-guard.sh` | PreToolUse Write, Edit, MultiEdit, NotebookEdit | blocks writes into the auto-memory dir (Bash writes: `bash-guard.sh`) |
+| `hooks/go-guard.sh` | PreToolUse Edit, Write, MultiEdit, NotebookEdit, Agent, Task, Workflow, Bash | blocks a main-session change (repo file edit, committer or doc-writer launch, Workflow, Bash write per `kit_bash_writes`) in a turn that answers no summary (`6. Done when` in the previous turn's replies), unless a prompt of the turn says go on (a line that is or ends in ทำเลย, go ahead, ..., not negated; `/ai-kit:continuous`, `/ai-kit:run-plan`, a continuous tick; a task notification is no prompt), a continuous run is live: running or launching, ticked within 90 minutes (launches), or a reply of the turn holds a `ข้ามสรุป:`/`Skip summary:` line; off with `summary.go_guard` false |
 | `hooks/agent-model-guard.sh` | PreToolUse Agent, Task | blocks a general-purpose or Explore subagent launched without `model` |
 | `hooks/ask-guard.sh` | PreToolUse AskUserQuestion | blocks an ask until `ai-kit:decider` returned OWNER within 30 minutes for each asked question (questions matched to verdict blocks by word overlap; a block serves one question once; verdict read by `decider.mjs guard`); lets it through when `decider.enabled` is false, the question matches `decider.always_owner`, or node is missing |
 | `hooks/review-before-stop.sh` | Stop | blocks the final reply until `ai-kit:change-reviewer` reviewed the code edited since the last review (Edit/Write paths, and Bash commands judged per simple command by `kit_bash_writes`, the raw-text regex where the splitter cannot follow); passes small, comment-only, moved-only changes, and mid-plan stops whose changed paths all lie in `plan.mjs scope` |
@@ -63,7 +64,7 @@ A project holds its own settings in `ai/kit/` and two git shims in `.githooks/` 
 
 | File | Role |
 |---|---|
-| `skills/summarize/SKILL.md` | `ai-kit:summarize`, hidden from the `/` menu: the summary before a UI, DB or business-rule change (when the BA runs, the six items, the wait for a go while the design is under discussion, `ai/decisions.md`, the small jobs that skip it); loaded before the first edit of such a change |
+| `skills/summarize/SKILL.md` | `ai-kit:summarize`, hidden from the `/` menu: the summary before every main-session change (when the BA runs, the six items from 1. Goal to 6. Done when, the wait for the user's go that `go-guard.sh` enforces, the `ข้ามสรุป:` skip line, `ai/decisions.md`); loaded before the first edit of a change |
 | `skills/delegate/SKILL.md` | `ai-kit:delegate`, hidden from the `/` menu: agent model and effort, heavy reads to a subagent, code past the small-change limit to committers, several items to a plan, the run-plan runner and its plain-word modes; loaded before a subagent launch, a code edit past `review.skip_lines` or a plan |
 
 ### commands/ (slash commands)
@@ -208,15 +209,16 @@ Each step names the file that does it.
 
 ### P2 One task
 
-1. Summary before a UI, DB or business-rule change. A DB or business-rule change, or a check of how one works
-   today, runs `business-analyst` first; a small job skips both.
+1. Summary before every change, then the turn ends until the user says go; `go-guard.sh` blocks a main-session
+   change in a turn that answers no summary, unless a prompt of the turn says go on or a `ข้ามสรุป:` line came first.
+   A DB or business-rule change, or a check of how one works today, runs `business-analyst` first.
 2. A question for the owner goes to `decider` first. `ask-guard.sh` blocks AskUserQuestion until it returned OWNER
    for each asked question; `decider.mjs guard` reads the verdict from the decider's own transcript.
 3. A change over `review.skip_lines` code lines, or a new file, or a `review.always` path goes to `committer` batches;
    the main session edits only the rest. A code search a summary or brief needs goes to `explorer`, which returns
    `path:start-end` facts.
 4. Every Edit runs `post-edit-check.sh`. Every Bash line passes `bash-guard.sh`; every subagent launch passes
-   `agent-model-guard.sh`; memory writes pass `memory-guard.sh`.
+   `agent-model-guard.sh`; memory writes pass `memory-guard.sh`; main-session changes pass `go-guard.sh`.
 5. `review-snapshot.sh` records the work tree when the main session calls a review. Before the final reply
    `review-before-stop.sh` requires a review by `change-reviewer`, diffing against that snapshot (the one
    `session-start.sh` recorded when none). Findings on code just

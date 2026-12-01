@@ -16,7 +16,7 @@ Requires `jq` (hooks) and Node 22+ (scripts). On Windows the hooks run under Git
 | `CLAUDE.core.md`              | git, language and working conventions, the final-report format (summary, delegation: `skills/`) |
 | `agents/`                     | `ai-kit:business-analyst`, `ai-kit:change-reviewer`, `ai-kit:committer`, `ai-kit:decider`, `ai-kit:doc-writer`, `ai-kit:explorer` |
 | `hooks/`                      | Claude Code hooks (below), wired in `hooks/hooks.json`                                         |
-| `skills/summarize/`           | `ai-kit:summarize`: the summary (and BA) before a UI, DB or business-rule change, loaded when needed |
+| `skills/summarize/`           | `ai-kit:summarize`: the summary (and BA) before every change and the wait for a go, loaded when needed |
 | `skills/delegate/`            | `ai-kit:delegate`: the delegation rules (subagents, models, committers, plans), loaded when needed |
 | `commands/`                   | `/ai-kit:init`, `/ai-kit:check`, `/ai-kit:harvest`, `/ai-kit:memory-export`, `/ai-kit:retrofit`, `/ai-kit:usage`, `/ai-kit:decisions`, `/ai-kit:jobs`, `/ai-kit:continuous` |
 | `githooks/pre-commit`         | git pre-commit runner, called by the project's `.githooks/pre-commit`                          |
@@ -55,7 +55,7 @@ is in `docs/hooks.md`; the wiring is `hooks/hooks.json`.
 
 | File                  | Read by                                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.json`         | hooks, `check-comments.mjs`, `check-docs.mjs`: `code_dirs`, `comments.include`/`skip`, `docs.include`/`skip`, `build_guard.port`/`build_re`/`hint`, `shared_checkout_doc`, `handoff.max_context`/`fresh_after`/`max_reads`/`reads_from`/`big_read`, `review.skip_lines`/`always`, `usage.enabled`/`prices`/`money`, `decider.enabled`/`always_owner`; agents and `kit.mjs check`: `conventions`; `check-specs.mjs`, agents: `ui`; `scripts/jobs.mjs`: `jobs.migrations`; `run-plan`: `committer.maxSize` (`light`, `normal`, `heavy`: no committer runs above it), `models.<agent>` (`model`, `effort`; `committer` by size; `subagent` for other launches): the kit agent's model and effort in place of its default |
+| `config.json`         | hooks, `check-comments.mjs`, `check-docs.mjs`: `code_dirs`, `comments.include`/`skip`, `docs.include`/`skip`, `build_guard.port`/`build_re`/`hint`, `shared_checkout_doc`, `handoff.max_context`/`fresh_after`/`max_reads`/`reads_from`/`big_read`, `review.skip_lines`/`always`, `usage.enabled`/`prices`/`money`, `decider.enabled`/`always_owner`, `summary.go_guard`; agents and `kit.mjs check`: `conventions`; `check-specs.mjs`, agents: `ui`; `scripts/jobs.mjs`: `jobs.migrations`; `run-plan`: `committer.maxSize` (`light`, `normal`, `heavy`: no committer runs above it), `models.<agent>` (`model`, `effort`; `committer` by size; `subagent` for other launches): the kit agent's model and effort in place of its default |
 | `pre-commit.sh`       | `githooks/pre-commit`: the project's checks, sourced after prettier                                                                                                                                                                         |
 | `post-edit.sh`        | `hooks/post-edit-check.sh`: the project's per-file checks                                                                                                                                                                                   |
 | `review-checklist.md` | `ai-kit:change-reviewer`, `ai-kit:committer`                                                                                                                                                                                                |
@@ -102,6 +102,9 @@ case-insensitive jq (Oniguruma) regex over the questions and headers, default no
 always decides itself, e.g. `"bundle id|store listing|privacy"`; an invalid pattern lets every ask through. The
 decision log goes to the usage server: the decider writes questions and reasons only, each field capped at 500
 characters, and never a secret or personal data (`agents/decider.md`).
+
+`summary.go_guard` (default `true`) turns off with `false` the hook that holds a main-session change until the user
+said go to a summary (`hooks/go-guard.sh`, skill `ai-kit:summarize`).
 
 `ui` (`{"platforms": ["web", "mobile"], "include": "<regex>", "api": "ai/api/"}`) turns on screen specs in
 `ai/screens/` linked to the API spec: `docs/screen-specs.md`. Absent or `"platforms": []` = off; `check` warns

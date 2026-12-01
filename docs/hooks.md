@@ -79,6 +79,22 @@ Hooks (each exits silently when the project has no `ai/kit/`):
   `<git-common-dir>/claude-decider/log/<session>.<agent id>.jsonl` until `usage.mjs send` posts it to the usage
   server, on SubagentStop from the hook's `last_assistant_message`; a call still running is not logged.
   `/ai-kit:decisions` prints the server's log of this project plus the files not sent yet as a report.
+- `go-guard.sh` (PreToolUse on Write/Edit/MultiEdit/NotebookEdit, Agent/Task, Workflow and Bash) holds a
+  main-session change until the user said go to a summary (skill `ai-kit:summarize`). A change: an edit of a repo
+  file (not under `.git/`), an `ai-kit:committer` or `ai-kit:doc-writer` launch (or a description starting
+  `commit:`), a Workflow, or a Bash command `kit_bash_writes` judges a repo write (an unsure verdict passes). A
+  subagent (`agent_id` in the input) passes. The turn is the user prompt after the last reply that ended a turn,
+  plus prompts sent while it runs; a task notification (a background agent or Workflow ended) is no prompt, a
+  continuous tick (meta `Continuous run|queue `) is a go for its own turn and leaves the summary before it as the
+  one the next user prompt answers. It passes when the previous turn's replies hold a summary (a
+  `6. Done when` item); a prompt of the turn is `/ai-kit:continuous`, `/ai-kit:run-plan` or a tick, or has a line
+  that is or ends in a go word (ทำเลย, ทำได้เลย, ลุยเลย, เอาเลย, จัดเลย, ไม่ต้องสรุป, go ahead, just do it, a bare
+  `go`), IDE, pasted and system-reminder blocks removed, and no ไม่/อย่า/ยัง up to 12 characters before it, nor
+  don't/not up to two words before; a launch or Workflow runs while a `continuous-*.json` state in the git dir's
+  `claude-review/` says `running` or `launching` with a tick in the last 90 minutes; or a reply
+  of the turn holds a line starting `ข้ามสรุป:` or `Skip summary:` (not quoted). A skip line written in the same
+  message as the call may not be in the transcript yet: the block message says to call again once. It cannot tell a
+  go from a question: the skill says a question or objection is no go. Off with `summary.go_guard: false`.
 - `memory-guard.sh` (PreToolUse on Write/Edit/MultiEdit/NotebookEdit) blocks writes into
   `~/.claude/projects/*/memory/` (or under `CLAUDE_CONFIG_DIR`) and names the repo file to use instead. Bash writes into
   that dir are blocked by `bash-guard.sh`; `init` also sets `autoMemoryEnabled` false (`kit.mjs check` verifies it).
