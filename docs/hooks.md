@@ -38,10 +38,13 @@ Hooks (each exits silently when the project has no `ai/kit/`):
   and the message names it (`models.subagent` for the general-purpose launch).
 - `handoff-nudge.sh` (UserPromptSubmit) adds a note once the context passes `handoff.max_context` tokens: a "Next
   session" prompt when the task ends. From `handoff.fresh_after` (100000; 0 is off) tokens further on, once that note
-  was given, a new prompt gets a note to open the reply by offering a fresh session or `/compact`. It never blocks and
-  never stops a plan. PostToolUse on Bash, Read, Grep and Glob: every `handoff.max_reads` (4; 0 is off) reads or
-  searches since the last prompt, once the context passes `handoff.reads_from` (0) tokens, a note to send the search
-  to a subagent. A subagent's reads and Bash lines that do not start as a read do not count. A `Read` with no range or
+  was given, a new prompt gets a note to open the reply by offering a fresh session or `/compact`. The context
+  notes never block and never stop a plan. PostToolUse on Bash, Read, Grep and Glob: every `handoff.max_reads` (4;
+  0 is off) reads or searches since the last prompt, once the context passes `handoff.reads_from` (0) tokens, a
+  note to send the search to a subagent. PreToolUse on the same tools blocks the main
+  session's read or search once `handoff.block_reads` (12; 0 is off) have run in the prompt, with a message naming
+  `ai-kit:explorer`; a visible line starting `ดีบักกับผู้ใช้:` or `Debugging with user:` lets reads pass for the rest
+  of the prompt. A subagent's reads and Bash lines that do not start as a read do not count. A `Read` with no range or
   a plain `cat` of a code file of `handoff.big_read` (300; 0 is off) lines or more: a note to read a line range, once
   per prompt in the main session and once per subagent.
 - `post-edit-check.sh` (PostToolUse on Edit/Write/MultiEdit/Bash) runs the comment and doc checks whose scope holds

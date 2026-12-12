@@ -16,7 +16,8 @@ The delegation half of the ai-kit rules (`${CLAUDE_PLUGIN_ROOT}/CLAUDE.core.md` 
   gets `model: "sonnet"`. A project's `models` override (listed in the session-start context from
   `ai/kit/config.json`) replaces that default: pass its model and effort on the call (`models.subagent` for a
   general-purpose or Explore launch).
-- **Heavy reads go to a subagent** (hook-nudged), plan or not: a browser check (screenshots, page reads, clicking
+- **Heavy reads go to a subagent** (hook-guarded: `handoff.block_reads`, default 12,
+  blocks the main session's reads past it), plan or not: a browser check (screenshots, page reads, clicking
   through a flow) or a search likely to need more than about three reads or greps. Finding what a summary, plan or
   brief needs (where the code is, what it does today, which files a change touches) is such a search: one
   `ai-kit:explorer` subagent per question (sonnet, read-only; Explore with `model: "sonnet"` when the type is not
@@ -26,7 +27,8 @@ The delegation half of the ai-kit rules (`${CLAUDE_PLUGIN_ROOT}/CLAUDE.core.md` 
   point (route, handler, screen) to the line that decides it, each step as `file:line`: a matching line says where
   code is, not that the flow reaches it. The main session checks that the report gives every step, not only the
   line; a missing step goes back to that agent, and the ranges a report cites are not read again. Reads
-  while debugging with the user watching each step stay in the main session. The brief names what to
+  while debugging with the user watching each step stay in the main session: a visible line starting
+  `ดีบักกับผู้ใช้:` or `Debugging with user:` lets reads pass for the rest of the prompt. The brief names what to
   check or find and what comes back: pass or fail with the evidence, or a `file:line` list. The main session reads
   that report, never the pages, screenshots or raw output; every later call re-reads them. One screenshot or one
   `grep -n` the next edit needs stays. A code search is an `ai-kit:explorer`; a browser check or another heavy read
