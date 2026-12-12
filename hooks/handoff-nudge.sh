@@ -7,6 +7,12 @@
 # handoff.reads_from tokens, a note to send the search to a subagent (skill ai-kit:delegate). max_reads 0: off.
 # A Read with no range or a plain cat of a code file of handoff.big_read lines or more: a note to read a range, once
 # per prompt in the main session and once per subagent. big_read 0: off.
+# PreToolUse on Bash|Read|Grep|Glob, called with "guard": the main session's read or search is blocked (exit 2) once
+# handoff.block_reads (default 12; 0 = off) are counted in this prompt, past handoff.reads_from tokens; it only reads
+# the count the PostToolUse side keeps, so a parallel batch started below the limit passes whole. A visible line
+# starting "Debugging with user:" (or ดีบักกับผู้ใช้:) since the last prompt lets reads pass for that prompt (marker
+# $reads.debug). Gap: that line written in the same message as the call may not be in the transcript yet: the block
+# message says to call again once. Subagents pass.
 set -euo pipefail
 
 command -v jq >/dev/null 2>&1 || exit 0
@@ -17,24 +23,35 @@ transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
 session="$(jq -r '.session_id // empty' <<<"$input")"
 [[ -n "$transcript" && -f "$transcript" && -n "$session" ]] || exit 0
 event="$(jq -r '.hook_event_name // "UserPromptSubmit"' <<<"$input")"
-[[ "$event" == UserPromptSubmit || "$event" == PostToolUse ]] || exit 0
+guard=""
+if [[ "${1:-}" == guard ]]; then
+  guard=1
+  [[ "$event" == PreToolUse ]] || exit 0
+else
+  [[ "$event" == UserPromptSubmit || "$event" == PostToolUse ]] || exit 0
+fi
 
 # a read or search: Read, Grep, Glob, or a Bash line starting as one (after a cd or env settings); other Bash ends here
+is_read() {
+  case "$(jq -r '.tool_name // empty' <<<"$input")" in
+    Bash | Read | Grep | Glob)
+      jq -e '.tool_name != "Bash" or ((.tool_input.command // "")
+        | sub("^\\s*cd\\s+(\"[^\"]*\"|\u0027[^\u0027]*\u0027|\\S+)\\s*(&&|;)\\s*"; "") | sub("^\\s*(\\w+=\\S*\\s+)+"; "")
+        | gsub("\\s2>\\s*\\S+"; "")
+        | test("^\\s*(grep|rg|find|awk|nl|ls|wc|head|tail|sed\\s+-[A-Za-z]*n[A-Za-z]*|cat\\s+[^<>]*$"
+            + "|git\\s+(grep|show|log|diff|blame))(\\s|$)"))' \
+        <<<"$input" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
 reading=""
-case "$(jq -r '.tool_name // empty' <<<"$input")" in
-  Bash | Read | Grep | Glob)
-    jq -e '.tool_name != "Bash" or ((.tool_input.command // "")
-      | sub("^\\s*cd\\s+(\"[^\"]*\"|\u0027[^\u0027]*\u0027|\\S+)\\s*(&&|;)\\s*"; "") | sub("^\\s*(\\w+=\\S*\\s+)+"; "")
-      | gsub("\\s2>\\s*\\S+"; "")
-      | test("^\\s*(grep|rg|find|awk|nl|ls|wc|head|tail|sed\\s+-[A-Za-z]*n[A-Za-z]*|cat\\s+[^<>]*$"
-          + "|git\\s+(grep|show|log|diff|blame))(\\s|$)"))' \
-      <<<"$input" >/dev/null 2>&1 || exit 0
-    reading=1 ;;
-esac
+is_read && reading=1
+[[ -z "$guard" || -n "$reading" ]] || exit 0
 # a subagent's own Agent or SendMessage call is no coordinator's; its reads reach only the whole-file note
 agent=""
 [[ "$event" == UserPromptSubmit ]] || agent="$(jq -r '.agent_id // empty' <<<"$input")"
 [[ -z "$agent" || -n "$reading" ]] || exit 0
+[[ -z "$guard" || -z "$agent" ]] || exit 0
 
 project="${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$input")}"
 [[ -n "$project" ]] && project="$(kit_project_root "$project")"
@@ -48,6 +65,37 @@ context_used() {
   | .message.usage // empty | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)
   | select(. > 0)' 2>/dev/null | tail -n 1
 }
+
+if [[ -n "$guard" ]]; then
+  block="$(kit_conf '.handoff.block_reads' 12)"
+  ((block > 0)) || exit 0
+  [[ -f "$reads" ]] || exit 0
+  count=$(($(wc -c <"$reads")))
+  ((count >= block)) || exit 0
+  [[ -f "$reads.debug" ]] && exit 0
+  used="$(context_used)"
+  [[ -n "$used" ]] && ((used >= $(kit_conf '.handoff.reads_from' 0))) || exit 0
+  # the escape line in a visible assistant text since the last user prompt
+  if tail -n 2000 "$transcript" | jq -sR -e '
+    def ptext: .message.content | if type == "string" then [.] else [.[]? | select(.type == "text") | .text] end | join("\n");
+    def prompt: .type == "user" and .isMeta != true and .isCompactSummary != true and .isVisibleInTranscriptOnly != true
+      and (.origin.kind // "") != "task-notification"
+      and ([.message.content | arrays | .[] | select(.type == "tool_result")] | length == 0)
+      and (ptext | length > 0 and (test("^\\s*(<local-command|<bash-|<task-notification|\\[Request interrupted)") | not));
+    reduce (split("\n")[] | fromjson? // empty | select(.isSidechain != true)) as $l (false;
+      if $l | prompt then false
+      elif $l.type == "assistant" then . or any($l.message.content[]? | select(.type == "text") | .text;
+        test("(^|\\n)[ \\t]*\\**[ \\t]*(ดีบักกับผู้ใช้|Debugging with user)[ \\t]*\\**[ \\t]*:"; "i"))
+      else . end)' >/dev/null 2>&1; then
+    mkdir -p "$rdir"
+    : >"$reads.debug"
+    exit 0
+  fi
+  cat >&2 <<MSG
+$count reads or searches by the main session in this prompt (handoff.block_reads $block): send the rest of this search to an ai-kit:explorer subagent (it returns a file:line list; skill ai-kit:delegate), or put what is left to find in a committer's brief. Each read stays in every later call. While debugging with the user watching each step: first write a line starting "Debugging with user:" (or "ดีบักกับผู้ใช้:") with the reason, then read on; blocked right after writing that line in the same message → call again once. handoff.block_reads 0 in ai/kit/config.json turns this guard off.
+MSG
+  exit 2
+fi
 
 if [[ -n "$reading" ]]; then
   mkdir -p "$rdir"
@@ -89,7 +137,7 @@ if [[ -n "$reading" ]]; then
   mkdir "$reads.$step" 2>/dev/null || exit 0
   used="$(context_used)"
   [[ -n "$used" ]] && ((used >= $(kit_conf '.handoff.reads_from' 0))) || exit 0
-  note="$count reads or searches since the last prompt in the main session at about $((used / 1000))k tokens of context; each result is paid again on every later call. Send the rest of this search to an ai-kit:explorer subagent (sonnet from its frontmatter; Explore with model \"sonnet\" when the type is not loaded) that returns a file:line list, or put what is left to find in a committer's brief (skill ai-kit:delegate, heavy reads). The one grep the next edit needs stays here, and so do reads while debugging with the user watching each step."
+  note="$count reads or searches since the last prompt in the main session at about $((used / 1000))k tokens of context; each result is paid again on every later call. The main session is blocked at handoff.block_reads. Send the rest of this search to an ai-kit:explorer subagent (sonnet from its frontmatter; Explore with model \"sonnet\" when the type is not loaded) that returns a file:line list, or put what is left to find in a committer's brief (skill ai-kit:delegate, heavy reads). The one grep the next edit needs stays here, and so do reads while debugging with the user watching each step."
   jq -n --arg n "$note" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $n}}'
   exit 0
 fi
