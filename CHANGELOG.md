@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.67.0
+
+The main session's reads are capped per prompt, and committers and plan writers learn the plan-scope rule. No project
+needs to edit anything.
+
+- Read guard: `hooks/handoff-nudge.sh` blocks the main session's reads past `handoff.block_reads` per prompt
+  (default 12); an escape line lets a prompt read on. Usage rows `handoff.read-block` and `handoff.read-escape`
+  record both. Why: in 2.65 the coordinator was 46% of cost and the nudge fired 200 times without stopping reads.
+- Plan scope: `commit-msg.plan` made 91 of 172 refusals. `agents/committer.md` now says to stage only files the plan
+  names and to commit a needed outside file with `ALLOW_OUTSIDE_PLAN=1`, reporting it; `docs/plan-batching.md` tells
+  the plan writer to name every touched file, lockfiles and config included.
+
 ## 2.66.0
 
 The main session summarizes every change and waits for the user's go before it builds; a hook holds it to that. No

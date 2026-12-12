@@ -72,6 +72,10 @@ yours to fix; never `--no-verify`. Keep the list of files you edit or create as 
 build it from `git diff --name-only`, `git status`, `xargs` or `$( )`. The checkout is shared, so those lists hold
 other sessions' work, and the bash guard refuses them (in kit 2.50.0, more than half the committers hit that block).
 
+Stage only files the brief or plan names: `githooks/commit-msg` refuses staged non-`.md` paths outside the plan's
+scope. A file the batch truly needs that the plan does not name (a lockfile, generated output, config) is committed
+with `ALLOW_OUTSIDE_PLAN=1` and listed under Open/notes. Another session's file is never staged.
+
 The message ends with one trailer block, no blank line inside it: the brief's `Batch: <id>` when it names one (the
 plan's status reads it; a fix commit has none), then `Job: <id>`, then any `Co-Authored-By`. A fix commit takes the
 job of the commit it fixes, its body's last `Job:` line
