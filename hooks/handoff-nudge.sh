@@ -137,7 +137,10 @@ if [[ -n "$reading" ]]; then
   mkdir "$reads.$step" 2>/dev/null || exit 0
   used="$(context_used)"
   [[ -n "$used" ]] && ((used >= $(kit_conf '.handoff.reads_from' 0))) || exit 0
-  note="$count reads or searches since the last prompt in the main session at about $((used / 1000))k tokens of context; each result is paid again on every later call. The main session is blocked at handoff.block_reads. Send the rest of this search to an ai-kit:explorer subagent (sonnet from its frontmatter; Explore with model \"sonnet\" when the type is not loaded) that returns a file:line list, or put what is left to find in a committer's brief (skill ai-kit:delegate, heavy reads). The one grep the next edit needs stays here, and so do reads while debugging with the user watching each step."
+  block="$(kit_conf '.handoff.block_reads' 12)"
+  blocknote=""
+  ((block > 0)) && blocknote=" The main session is blocked at $block reads (handoff.block_reads); a line starting \"Debugging with user:\" lets reads pass."
+  note="$count reads or searches since the last prompt in the main session at about $((used / 1000))k tokens of context; each result is paid again on every later call.$blocknote Send the rest of this search to an ai-kit:explorer subagent (sonnet from its frontmatter; Explore with model \"sonnet\" when the type is not loaded) that returns a file:line list, or put what is left to find in a committer's brief (skill ai-kit:delegate, heavy reads). The one grep the next edit needs stays here, and so do reads while debugging with the user watching each step."
   jq -n --arg n "$note" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $n}}'
   exit 0
 fi
