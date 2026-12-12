@@ -16,7 +16,7 @@ The delegation half of the ai-kit rules (`${CLAUDE_PLUGIN_ROOT}/CLAUDE.core.md` 
   gets `model: "sonnet"`. A project's `models` override (listed in the session-start context from
   `ai/kit/config.json`) replaces that default: pass its model and effort on the call (`models.subagent` for a
   general-purpose or Explore launch).
-- **Heavy reads go to a subagent** (hook-guarded: `handoff.block_reads`, default 12,
+- **Heavy reads go to a subagent** (hook-guarded: `handoff.block_reads`, default 12, 0 off,
   blocks the main session's reads past it), plan or not: a browser check (screenshots, page reads, clicking
   through a flow) or a search likely to need more than about three reads or greps. Finding what a summary, plan or
   brief needs (where the code is, what it does today, which files a change touches) is such a search: one

@@ -84,7 +84,8 @@ deploy the project's CLAUDE.md wins. The four owner decision kinds (`ai-kit/docs
   past `review.skip_lines` lines or with a new file, before planning several items, and when the user asks to plan
   now and build later, work through the planned jobs or run them with nobody watching. In short: a search past
   about three reads goes to `ai-kit:explorer`
-  (the hook blocks the main session at `handoff.block_reads`, 12), a browser check to a general-purpose subagent
+  (the hook blocks the main session at `handoff.block_reads`, 12, 0 off; a visible line starting
+  `Debugging with user:` lets reads pass for that prompt), a browser check to a general-purpose subagent
   with `model: "sonnet"`
   (or the project's `models.subagent`), code past the small-change limit to `ai-kit:committer` batches, two batches
   or more to the run-plan workflow.
